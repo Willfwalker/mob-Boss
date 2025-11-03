@@ -1,65 +1,178 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import { GameState, Player, GameAction, GamePhase } from '@/types/game';
+import { processRound, checkWinner, getAlivePlayers } from '@/lib/gameLogic';
+import SetupScreen from '@/components/SetupScreen';
+import ActionScreen from '@/components/ActionScreen';
+import RoundSummary from '@/components/RoundSummary';
+import DiscussionScreen from '@/components/DiscussionScreen';
+import GameOverScreen from '@/components/GameOverScreen';
 
 export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+  const [gameState, setGameState] = useState<GameState>({
+    players: [],
+    currentRound: 1,
+    phase: 'SETUP',
+    currentPlayerIndex: 0,
+    actions: [],
+    roundResults: null,
+    winner: null,
+  });
+
+  const handleStartGame = (players: Player[]) => {
+    setGameState({
+      players,
+      currentRound: 1,
+      phase: 'PLAYING',
+      currentPlayerIndex: 0,
+      actions: [],
+      roundResults: null,
+      winner: null,
+    });
+  };
+
+  const handleSubmitActions = (playerActions: GameAction[]) => {
+    const newActions = [...gameState.actions, ...playerActions];
+    const alivePlayers = getAlivePlayers(gameState.players);
+    const nextPlayerIndex = gameState.currentPlayerIndex + 1;
+
+    // Check if all alive players have submitted actions
+    if (nextPlayerIndex >= alivePlayers.length) {
+      // Process the round
+      const result = processRound(gameState.players, newActions);
+
+      // Check for winner
+      const winner = checkWinner(gameState.players);
+
+      setGameState({
+        ...gameState,
+        actions: newActions,
+        roundResults: result,
+        phase: winner ? 'GAME_OVER' : 'DISCUSSION',
+        winner,
+        currentPlayerIndex: 0,
+      });
+    } else {
+      // Move to next player
+      setGameState({
+        ...gameState,
+        actions: newActions,
+        currentPlayerIndex: nextPlayerIndex,
+      });
+    }
+  };
+
+  const handleContinueToDiscussion = () => {
+    setGameState({
+      ...gameState,
+      phase: 'DISCUSSION',
+    });
+  };
+
+  const handleNextRound = () => {
+    setGameState({
+      ...gameState,
+      currentRound: gameState.currentRound + 1,
+      phase: 'PLAYING',
+      currentPlayerIndex: 0,
+      actions: [],
+      roundResults: null,
+    });
+  };
+
+  const handleRestart = () => {
+    setGameState({
+      players: [],
+      currentRound: 1,
+      phase: 'SETUP',
+      currentPlayerIndex: 0,
+      actions: [],
+      roundResults: null,
+      winner: null,
+    });
+  };
+
+  // Render appropriate screen based on game phase
+  if (gameState.phase === 'SETUP') {
+    return <SetupScreen onStart={handleStartGame} />;
+  }
+
+  if (gameState.phase === 'PLAYING') {
+    const alivePlayers = getAlivePlayers(gameState.players);
+    const currentPlayer = alivePlayers[gameState.currentPlayerIndex];
+
+    if (!currentPlayer) {
+      // All players are dead
+      setGameState({
+        ...gameState,
+        phase: 'GAME_OVER',
+        winner: null,
+      });
+      return null;
+    }
+
+    return (
+      <ActionScreen
+        currentPlayer={currentPlayer}
+        allPlayers={gameState.players}
+        onSubmitActions={handleSubmitActions}
+      />
+    );
+  }
+
+  if (gameState.roundResults) {
+    const winner = checkWinner(gameState.players);
+
+    if (winner || getAlivePlayers(gameState.players).length === 0) {
+      return (
+        <GameOverScreen
+          winner={winner}
+          players={gameState.players}
+          onRestart={handleRestart}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+      );
+    }
+
+    if (gameState.phase === 'DISCUSSION') {
+      // Show round summary first, then discussion
+      const showSummary = gameState.currentPlayerIndex === 0;
+
+      if (showSummary) {
+        return (
+          <RoundSummary
+            roundNumber={gameState.currentRound}
+            players={gameState.players}
+            result={gameState.roundResults}
+            onContinue={() => {
+              setGameState({
+                ...gameState,
+                currentPlayerIndex: 1, // Mark that we've seen summary
+              });
+            }}
+          />
+        );
+      }
+
+      return (
+        <DiscussionScreen
+          roundNumber={gameState.currentRound}
+          players={gameState.players}
+          onNextRound={handleNextRound}
+        />
+      );
+    }
+  }
+
+  if (gameState.phase === 'GAME_OVER') {
+    return (
+      <GameOverScreen
+        winner={gameState.winner}
+        players={gameState.players}
+        onRestart={handleRestart}
+      />
+    );
+  }
+
+  return null;
 }
