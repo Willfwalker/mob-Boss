@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Player, GameAction, ActionType } from '@/types/game';
 import { ACTION_COSTS, canAffordAction } from '@/lib/gameLogic';
 
@@ -19,6 +19,14 @@ export default function ActionScreen({
   const [selectedAction, setSelectedAction] = useState<ActionType | null>(null);
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
   const [shareAmount, setShareAmount] = useState<number>(0);
+
+  // Reset actions when player changes
+  useEffect(() => {
+    setActions([]);
+    setSelectedAction(null);
+    setSelectedTarget(null);
+    setShareAmount(0);
+  }, [currentPlayer.id]);
 
   const availablePlayers = allPlayers.filter(p => p.isAlive && p.id !== currentPlayer.id);
 
